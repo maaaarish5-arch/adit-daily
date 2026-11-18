@@ -17,6 +17,8 @@ import {
   dueOn,
   examDaysLeft,
   longDay,
+  monthCash,
+  cashLabel,
   money,
   outstandingLabel,
   phase1DaysLeft,
@@ -326,6 +328,26 @@ export default function RosterView() {
           <span>Storage not connected — changes will not save</span>
         </div>
       )}
+
+      {monthFilter !== "all" && (() => {
+        const mc = monthCash(students, monthFilter);
+        return (
+          <div className="stats month-cash">
+            <div className="stat">
+              <b>{mc.onboarded}</b>
+              <span>onboarded in {monthFilter}</span>
+            </div>
+            <div className="stat">
+              <b className="stat-money">{cashLabel(mc.collected)}</b>
+              <span>cash collected</span>
+            </div>
+            <div className="stat" data-flag={String(mc.due.USD + mc.due.INR > 0)}>
+              <b className="stat-money">{cashLabel(mc.due)}</b>
+              <span>cash due</span>
+            </div>
+          </div>
+        );
+      })()}
 
       <div className="stats">
         <div className="stat">

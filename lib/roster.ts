@@ -620,6 +620,37 @@ export function totals(students: Student[]): Totals {
   };
 }
 
+/** One month's cohort: who actually enrolled, what they have paid, what they still owe.
+ *  "Onboarded" = joined that month, not Trial/Left, and either Active or has a fee set.
+ *  Money is per currency. */
+export type MonthCash = {
+  onboarded: number;
+  collected: Record<Currency, number>;
+  due: Record<Currency, number>;
+};
+
+export function monthCash(students: Student[], month: string): MonthCash {
+  const collected: Record<Currency, number> = { USD: 0, INR: 0 };
+  const due: Record<Currency, number> = { USD: 0, INR: 0 };
+  let onboarded = 0;
+  for (const s of students) {
+    if (s.month !== month || s.status === "Trial" || s.status === "Left") continue;
+    // A paused trial with no fee never enrolled; an Active student without a fee yet still did.
+    if (s.status !== "Active" && s.total <= 0 && s.installments.length === 0) continue;
+    onboarded += 1;
+    const sum = summarise(s);
+    collected[s.currency] += sum.paid;
+    due[s.currency] += sum.remaining;
+  }
+  return { onboarded, collected, due };
+}
+
+/** "$4,000 · ₹1,50,000" for a per-currency amount; "$0" when empty. */
+export function cashLabel(by: Record<Currency, number>): string {
+  const parts = CURRENCIES.filter((c) => by[c] > 0).map((c) => money(by[c], c));
+  return parts.length ? parts.join(" · ") : "$0";
+}
+
 /** "$7,265 · ₹2,07,000" — only the currencies actually in play. */
 export function outstandingLabel(t: Totals): string {
   const parts = CURRENCIES.filter((c) => t.outstanding[c] > 0).map((c) =>

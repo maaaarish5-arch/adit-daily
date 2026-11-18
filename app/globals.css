@@ -4928,3 +4928,8 @@ select.cell {
   font-size: 0.78rem;
   padding: 0.15rem 0.35rem;
 }
+
+/* Month cash row: shows first when a month is picked in the filter. */
+.month-cash {
+  border-color: var(--bone-faint);
+}
