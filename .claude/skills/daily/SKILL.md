@@ -72,3 +72,4 @@ line, what they want changed.
 - No phone numbers.
 - No "Reset all" anywhere.
 - Don't invent operational content (scripts, policy). That needs Dr. Marish.
+- **Every change goes live through GitHub only**: commit, push to `main`. Never run `vercel`, `vercel --prod` or `vercel deploy` from a checkout (a stale or dirty copy overwrites the live site, as on 17 Nov 2026). Always start from a fresh `origin/main`.

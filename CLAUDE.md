@@ -27,6 +27,13 @@ that change correctly, deploy it, and tell him in plain language what happened.
 
 5. **Ask before deleting anything** — a student, a section, a stored day.
 
+6. **Every change goes live through GitHub, never straight from a computer.**
+   Commit, then push to `main`; that is the only way to deploy. Never run
+   `vercel`, `vercel --prod` or `vercel deploy` from a checkout: it uploads
+   whatever is on that machine (including uncommitted and out-of-date code)
+   over the live site and silently wipes newer work. This happened on
+   17 Nov 2026. Before any change, `git fetch` and start from `origin/main`.
+
 ## Making a change
 
 **Adding instalments / a payment plan to a student is a data change, not a code
