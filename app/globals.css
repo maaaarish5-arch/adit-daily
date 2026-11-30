@@ -1759,22 +1759,26 @@ select.cell {
   color: var(--bone-dim);
 }
 
-.checkin-row .nm-copy {
+.checkin-row .nm-copy,
+.p0-section .nm-copy {
   all: unset;
   cursor: copy;
 }
 
-.checkin-row .nm-copy:hover {
+.checkin-row .nm-copy:hover,
+.p0-section .nm-copy:hover {
   text-decoration: underline dotted;
   text-underline-offset: 3px;
 }
 
-.checkin-row .nm-copy:focus-visible {
+.checkin-row .nm-copy:focus-visible,
+.p0-section .nm-copy:focus-visible {
   outline: 1px solid var(--signal);
   outline-offset: 2px;
 }
 
-.checkin-row .nm-copied {
+.checkin-row .nm-copied,
+.p0-section .nm-copied {
   margin-left: 0.5rem;
   font-size: 0.58rem;
   letter-spacing: 0.12em;

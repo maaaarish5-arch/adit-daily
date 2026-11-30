@@ -10,6 +10,7 @@ import { P0_ROUNDS, p0Count, p0EntryFor, p0Students, type P0Entries, type P0Entr
 import { longDate, shiftDays, todayKey } from "@/lib/date";
 import { messageOrder } from "@/lib/timezones";
 import HomeTime from "./home-time";
+import { useCopyName } from "./copy-name";
 import type { TrackerSummary } from "@/lib/trackers";
 
 type SyncState = "idle" | "saving" | "saved" | "error";
@@ -25,6 +26,7 @@ export default function P0View() {
   const [storeError, setStoreError] = useState<string | null>(null);
   /** Each student's newest live tracker, for the ring beside the name. */
   const [trackers, setTrackers] = useState<Record<string, TrackerSummary>>({});
+  const { copiedName, copyName } = useCopyName();
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef(false);
@@ -259,7 +261,15 @@ export default function P0View() {
             <div key={s.id} className="trial-row" data-on={String(e.r.every(Boolean))} data-dnd={String(dnd)}>
               <div className="who">
                 <div className="nm">
-                  {s.name}
+                  <button
+                    type="button"
+                    className="nm-copy"
+                    onClick={() => copyName(s.id, s.name)}
+                    title="Click to copy the first name"
+                  >
+                    {s.name}
+                  </button>
+                  {copiedName === s.id && <span className="nm-copied">Copied</span>}
                   {t && (
                     <a
                       className="trk-dot"

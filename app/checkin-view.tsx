@@ -38,6 +38,7 @@ import {
 } from "@/lib/checkin";
 import { longDate, shiftDays, todayKey } from "@/lib/date";
 import HomeTime, { useNow } from "./home-time";
+import { useCopyName } from "./copy-name";
 import { lateNight } from "@/lib/timezones";
 import ProgressPills from "./progress-pills";
 import { nbmesFor, pillsFor } from "@/lib/progress";
@@ -86,24 +87,7 @@ export default function CheckinView() {
     }
   };
   const [copied, setCopied] = useState(false);
-  /** The student whose name was just copied (clicking a name copies it). */
-  const [copiedName, setCopiedName] = useState<string | null>(null);
-  const copyName = async (id: string, name: string) => {
-    // First name only: no "Dr.", no surname.
-    const text = name
-      .replace(/^\s*dr(\.\s*|\s+)/i, "")
-      .trim()
-      .split(/\s+/)[0]
-      .replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedName(id);
-      setTimeout(() => setCopiedName((cur) => (cur === id ? null : cur)), 1500);
-    } catch {
-      setCopiedName(null);
-    }
-  };
+  const { copiedName, copyName } = useCopyName();
   /** The student whose DND length picker is open, if any. */
   const [dndOpen, setDndOpen] = useState<string | null>(null);
   /** What is typed in the picker's custom "__ days" box. */
