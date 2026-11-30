@@ -6,7 +6,6 @@ import {
   CURRENCIES,
   MONTHS,
   PAYMENTS,
-  PHASES,
   PHASE_LABELS,
   PHASE_PRIORITY,
   PHASE_TAGS,
@@ -23,6 +22,7 @@ import {
   outstandingLabel,
   phase1DaysLeft,
   phase4In,
+  phaseChoices,
   phaseName,
   summarise,
   today,
@@ -673,7 +673,7 @@ export default function RosterView() {
                           : phaseName(phase)
                     }
                   >
-                    {PHASES.map((p: Phase) => (
+                    {phaseChoices().map((p: Phase) => (
                       <button
                         key={p}
                         role="radio"

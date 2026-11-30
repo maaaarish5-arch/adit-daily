@@ -24,6 +24,7 @@ import {
 } from "./sales";
 import { cleanTodos, type Todo } from "./todos";
 import { EMPTY_TRIAL, parseTrialDoc, type TrialDoc, type TrialEntries } from "./trial";
+import { EMPTY_P0, parseP0Doc, type P0Doc, type P0Entries } from "./p0";
 import { cleanLead, type Lead } from "./leads";
 import {
   cleanBuckets,
@@ -84,6 +85,8 @@ function liveRouteFor(key: string): string | null {
   if (key === "adit:todos") return "/api/todos";
   let m = /^adit:checkin:(\d{4}-\d{2}-\d{2})$/.exec(key);
   if (m) return `/api/checkin?date=${m[1]}`;
+  m = /^adit:p0checkin:(\d{4}-\d{2}-\d{2})$/.exec(key);
+  if (m) return `/api/p0-checkin?date=${m[1]}`;
   m = /^adit:day:(\d{4}-\d{2}-\d{2})$/.exec(key);
   if (m) return `/api/day?date=${m[1]}`;
   m = /^adit:corner:([a-z]+):(\d{4}-\d{2}-\d{2})$/.exec(key);
@@ -427,6 +430,45 @@ export async function putTrialCheckin(
   all[date] = saved;
   await fs.mkdir(path.dirname(TRIAL_FILE), { recursive: true });
   await fs.writeFile(TRIAL_FILE, JSON.stringify(all, null, 2), "utf8");
+  return saved;
+}
+
+/* ------------------------------ P0 check-ins ------------------------------ */
+// The P0 tab: two boxes a day per newly joined student (Adit, Shreeman) and a
+// note (lib/p0.ts), under their own key (`adit:p0checkin:<date>`).
+
+const P0_PREFIX = "adit:p0checkin:";
+const P0_FILE = path.join(process.cwd(), ".data", "p0-checkins.json");
+
+export async function getP0Checkin(date: DayKey): Promise<P0Doc> {
+  if (usingRedis) {
+    return parseP0Doc(await redisCommand(["GET", P0_PREFIX + date]));
+  }
+  assertLocal();
+  try {
+    const all = JSON.parse(await fs.readFile(P0_FILE, "utf8"));
+    return parseP0Doc(all[date]);
+  } catch {
+    return EMPTY_P0;
+  }
+}
+
+export async function putP0Checkin(date: DayKey, entries: P0Entries): Promise<P0Doc> {
+  const saved: P0Doc = { entries, updatedAt: new Date().toISOString() };
+  if (usingRedis) {
+    await redisCommand(["SET", P0_PREFIX + date, JSON.stringify(saved)]);
+    return saved;
+  }
+  assertLocal();
+  let all: Record<string, unknown> = {};
+  try {
+    all = JSON.parse(await fs.readFile(P0_FILE, "utf8"));
+  } catch {
+    all = {};
+  }
+  all[date] = saved;
+  await fs.mkdir(path.dirname(P0_FILE), { recursive: true });
+  await fs.writeFile(P0_FILE, JSON.stringify(all, null, 2), "utf8");
   return saved;
 }
 

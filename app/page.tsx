@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import RosterView from "./roster-view";
 import CheckinView from "./checkin-view";
+import P0View from "./p0-view";
 import SalesView from "./sales-view";
 import TrackersView from "./trackers-view";
 import TodosView from "./todos-view";
@@ -63,7 +64,7 @@ import {
 
 type MonthData = Record<string, { done: number; percent: number }>;
 type SyncState = "idle" | "saving" | "saved" | "error";
-type Tab = "today" | CornerId | "checkin" | "students" | "trackers" | "sales" | "todo" | "sop";
+type Tab = "today" | CornerId | "p0" | "checkin" | "students" | "trackers" | "sales" | "todo" | "sop";
 
 const PASSCODE_KEY = "adit-daily:passcode";
 
@@ -651,6 +652,9 @@ export default function Page() {
             {c.name}&rsquo;s Corner
           </button>
         ))}
+        <button data-on={String(tab === "p0")} onClick={() => setTab("p0")}>
+          P0
+        </button>
         <button
           data-on={String(tab === "checkin")}
           onClick={() => setTab("checkin")}
@@ -712,6 +716,8 @@ export default function Page() {
         />
       ) : tab === "todo" ? (
         <TodosView />
+      ) : tab === "p0" ? (
+        <P0View />
       ) : tab === "checkin" ? (
         <CheckinView />
       ) : tab === "students" ? (

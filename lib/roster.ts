@@ -58,6 +58,9 @@ export function monthsAgo(month: string, now: number): number {
 
 /* --------------------------------- phases --------------------------------- */
 // Where a student is in the programme, and so how hard they need watching.
+//   0 — P0, newly joined (30 Nov – 10 Dec 2026): just converted from a trial.
+//       Checked twice a day on the P0 tab (Adit in the morning, Shreeman by the
+//       evening) and off the Check-in list. After P0_END they read as Phase 1.
 //   1 — New student: constant, high-priority attention.
 //   2 — Maintenance.
 //   3 — Exam coming up, sitting NBMEs: high priority.
@@ -70,10 +73,11 @@ export function monthsAgo(month: string, now: number): number {
 // Phase 1 lasts two weeks, then the student drops to Phase 2 on their own.
 // Students stored as 4 before 5 Oct 2026 were "E/M"; they now read as Phase 4.
 
-export const PHASES = [1, 2, 3, 4, 5, 6] as const;
+export const PHASES = [0, 1, 2, 3, 4, 5, 6] as const;
 export type Phase = (typeof PHASES)[number];
 
 export const PHASE_LABELS: Record<Phase, string> = {
+  0: "Newly joined",
   1: "New student",
   2: "Maintenance",
   3: "NBME",
@@ -82,8 +86,9 @@ export const PHASE_LABELS: Record<Phase, string> = {
   6: "Trial",
 };
 
-/** The short tag on the toggle buttons: P1, P2, P3, P4, M, T. */
+/** The short tag on the toggle buttons: P0, P1, P2, P3, P4, M, T. */
 export const PHASE_TAGS: Record<Phase, string> = {
+  0: "P0",
   1: "P1",
   2: "P2",
   3: "P3",
@@ -98,9 +103,23 @@ export function phaseName(p: Phase): string {
 }
 
 /** Priority order, highest first — how the check-in list is stacked. */
-export const PHASE_PRIORITY: Phase[] = [4, 3, 1, 6, 2, 5];
+export const PHASE_PRIORITY: Phase[] = [0, 4, 3, 1, 6, 2, 5];
 
 export const PHASE1_DAYS = 14;
+
+/** The last day of P0, and the day its students start reading as Phase 1. */
+export const P0_END = "2026-12-10";
+export const P0_AFTER = "2026-12-11";
+
+/** The buttons to offer: P0 goes away once it has ended. */
+export function phaseChoices(): Phase[] {
+  return PHASES.filter((p) => p !== 0 || today() <= P0_END);
+}
+
+/** Was this student in P0 on `day`? From the day they were moved in, to the end. */
+export function inP0(s: Pick<Student, "phase" | "phaseSince">, day: string): boolean {
+  return s.phase === 0 && day <= P0_END && (!s.phaseSince || day >= s.phaseSince);
+}
 
 function daysSince(iso: string): number {
   const [y, m, d] = iso.split("-").map(Number);
@@ -118,6 +137,10 @@ type PhaseFields = Pick<Student, "phase" | "phaseSince"> & { examDate?: string }
  *    Phase 1 expires into Phase 2 two weeks after it was set.
  *    Phase 3 with an exam date becomes Phase 4 a week before the exam. */
 export function currentPhase(s: PhaseFields): Phase {
+  if (s.phase === 0) {
+    if (today() <= P0_END) return 0;
+    return daysSince(P0_AFTER) >= PHASE1_DAYS ? 2 : 1;
+  }
   if (s.phase === 1 && s.phaseSince && daysSince(s.phaseSince) >= PHASE1_DAYS) return 2;
   if (s.phase === 3 && s.examDate && -daysSince(s.examDate) <= PHASE4_DAYS) return 4;
   return s.phase;
@@ -138,7 +161,8 @@ export function phase4In(s: PhaseFields): number | null {
 /** Days left before a Phase 1 student moves to Phase 2, or null if not in Phase 1. */
 export function phase1DaysLeft(s: Pick<Student, "phase" | "phaseSince">): number | null {
   if (currentPhase(s) !== 1 || !s.phaseSince) return null;
-  return PHASE1_DAYS - daysSince(s.phaseSince);
+  // Out of P0, the two weeks run from the day P0 ended.
+  return PHASE1_DAYS - daysSince(s.phase === 0 ? P0_AFTER : s.phaseSince);
 }
 
 /* ---------------------------- do not disturb ----------------------------- */

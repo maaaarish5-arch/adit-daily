@@ -6,7 +6,6 @@ import {
   DND_CHOICES,
   DND_MAX_DAYS,
   MONTHS,
-  PHASES,
   PHASE_LABELS,
   PHASE_PRIORITY,
   PHASE_TAGS,
@@ -17,6 +16,7 @@ import {
   onCheckin,
   phase1DaysLeft,
   phase4In,
+  phaseChoices,
   phaseName,
   reviewMissed,
   reviewsDue,
@@ -394,6 +394,8 @@ export default function CheckinView() {
   // on DND stay in the list, in their own band, but out of the bar and the count.
   const listed = useMemo(() => activeRows(allRows), [allRows]);
   const rows = useMemo(() => owedRows(allRows), [allRows]);
+  // Named under the list so nobody wonders where the newly joined went.
+  const inP0Rows = useMemo(() => allRows.filter((r) => r.p0), [allRows]);
   // Match students on their off day, grouped by the day they are next due —
   // named once under the list so nobody wonders where they went.
   const resting = useMemo(() => {
@@ -719,7 +721,7 @@ export default function CheckinView() {
                                   : ""
                           }`}
                         >
-                          {PHASES.map((x) => (
+                          {phaseChoices().map((x) => (
                             <button
                               key={x}
                               role="radio"
@@ -877,6 +879,12 @@ export default function CheckinView() {
             </div>
           );
         })
+      )}
+
+      {!query.trim() && inP0Rows.length > 0 && (
+        <p className="filter-note">
+          P0, checked on the P0 tab: {inP0Rows.map((r) => r.name || "(unnamed)").join(", ")}
+        </p>
       )}
 
       {!query.trim() &&

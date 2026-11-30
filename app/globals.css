@@ -1567,6 +1567,11 @@ select.cell {
   border-color: var(--rule-strong);
 }
 
+.phase-toggle button[data-on="true"][data-phase="0"] {
+  color: var(--ink);
+  background: #f0b35a;
+  border-color: #f0b35a;
+}
 .phase-toggle button[data-on="true"][data-phase="1"] {
   color: var(--ink);
   background: var(--signal);
@@ -1872,6 +1877,10 @@ select.cell {
   color: var(--signal-deep);
 }
 
+.band.phase-0 {
+  color: #f0b35a;
+  border-bottom-color: rgba(240, 179, 90, 0.6);
+}
 .band.phase-3 {
   color: var(--rust);
   border-bottom-color: rgba(192, 87, 59, 0.6);
@@ -4687,6 +4696,11 @@ select.cell {
   .trial-row .note-col {
     grid-column: 1 / -1;
   }
+}
+
+/* P0: the trial row's shape, with two named boxes */
+.p0-section .rounds {
+  gap: 1.1rem;
 }
 
 /* High leverage: the two lead forms */

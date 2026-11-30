@@ -7,6 +7,7 @@ import {
   PHASE_PRIORITY,
   checkinDue,
   currentPhase,
+  inP0,
   monthsAgo,
   onCheckin,
   onDnd,
@@ -54,7 +55,8 @@ export function cleanEntries(raw: unknown): Entries {
 /** `dnd` is worked out for the day being viewed — see onDnd(). */
 /** `rest`: a Match student between their every-other-day check-ins — see
  *  checkinDue(). Off the list unless something was already logged that day. */
-export type Row = Student & { archived?: boolean; dnd?: boolean; rest?: boolean };
+/** `p0`: in P0 that day, so checked on the P0 tab instead of here. */
+export type Row = Student & { archived?: boolean; dnd?: boolean; rest?: boolean; p0?: boolean };
 
 /** Section order: Active students by phase priority (Phase 4 exam date set,
  *  then Phase 3 NBME, then Phase 1 new, then Phase 2 maintenance, then
@@ -145,7 +147,8 @@ export function buildRows(
     ...students.map((s) => {
       const dnd = onCheckin(s) && onDnd(s, day);
       const rest = onCheckin(s) && !dnd && !entries[s.id] && !checkinDue(s, day);
-      return { ...s, dnd, rest };
+      const p0 = onCheckin(s) && inP0(s, day);
+      return { ...s, dnd, rest, p0 };
     }),
     ...orphans,
   ];
@@ -208,9 +211,9 @@ export const UNKNOWN_COVERAGE: Coverage = {
 };
 
 /** Every Active student, DND or not — what the Check-in list shows. Match
- *  students on their off day are left out. */
+ *  students on their off day and P0 students (their own tab) are left out. */
 export function activeRows(rows: Row[]): Row[] {
-  return rows.filter((r) => !r.archived && onCheckin(r) && !r.rest);
+  return rows.filter((r) => !r.archived && onCheckin(r) && !r.rest && !r.p0);
 }
 
 /** The students owed an update that day: Active and not on DND. */
