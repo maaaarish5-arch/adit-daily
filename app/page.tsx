@@ -5,6 +5,7 @@ import RosterView from "./roster-view";
 import CheckinView from "./checkin-view";
 import P0View from "./p0-view";
 import SalesView from "./sales-view";
+import JourneysView from "./journeys-view";
 import TrackersView from "./trackers-view";
 import TodosView from "./todos-view";
 import RemindersView from "./reminders-view";
@@ -64,7 +65,7 @@ import {
 
 type MonthData = Record<string, { done: number; percent: number }>;
 type SyncState = "idle" | "saving" | "saved" | "error";
-type Tab = "today" | CornerId | "p0" | "checkin" | "students" | "trackers" | "sales" | "todo" | "sop";
+type Tab = "today" | CornerId | "p0" | "checkin" | "students" | "trackers" | "sales" | "journeys" | "todo" | "sop";
 
 const PASSCODE_KEY = "adit-daily:passcode";
 
@@ -676,6 +677,9 @@ export default function Page() {
         <button data-on={String(tab === "sales")} onClick={() => setTab("sales")}>
           Sales Calendar
         </button>
+        <button data-on={String(tab === "journeys")} onClick={() => setTab("journeys")}>
+          Journeys
+        </button>
         <button data-on={String(tab === "todo")} onClick={() => setTab("todo")}>
           To-do
         </button>
@@ -726,6 +730,8 @@ export default function Page() {
         <TrackersView />
       ) : tab === "sales" ? (
         <SalesView />
+      ) : tab === "journeys" ? (
+        <JourneysView />
       ) : tab === "sop" ? (
         /* ---------------------------- the manual ---------------------------- */
         <div className="manual">

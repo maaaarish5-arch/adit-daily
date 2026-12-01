@@ -32,6 +32,7 @@ import {
   type LogEvent,
 } from "./activity";
 import { cleanTasks, EMPTY_DUMP, type DumpDoc, type DumpTask } from "./dump";
+import { cleanJourneys, type Journey, type JourneysDoc } from "./journeys";
 import {
   cleanEntries,
   EMPTY_CHECKIN,
@@ -1227,4 +1228,46 @@ export async function setTrackerArchived(token: string, archived: boolean): Prom
   if (!found) return false;
   await putTrackerPlan({ ...found.tracker, archived });
   return true;
+}
+
+/* -------------------------------- journeys -------------------------------- */
+// Student Journeys (lib/journeys.ts): one document, replaced whole by each push
+// from Marish's Mac (tools/push_web.py). Read-only everywhere else.
+
+const JOURNEYS_KEY = "adit:journeys";
+const JOURNEYS_FILE = path.join(process.cwd(), ".data", "journeys.json");
+
+function parseJourneys(raw: unknown): JourneysDoc {
+  if (!raw) return { students: [], syncedAt: null };
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return {
+      students: cleanJourneys(parsed?.students),
+      syncedAt: typeof parsed?.syncedAt === "string" ? parsed.syncedAt : null,
+    };
+  } catch {
+    return { students: [], syncedAt: null };
+  }
+}
+
+export async function getJourneys(): Promise<JourneysDoc> {
+  if (usingRedis) return parseJourneys(await redisCommand(["GET", JOURNEYS_KEY]));
+  assertLocal();
+  try {
+    return parseJourneys(await fs.readFile(JOURNEYS_FILE, "utf8"));
+  } catch {
+    return { students: [], syncedAt: null };
+  }
+}
+
+export async function putJourneys(students: Journey[]): Promise<JourneysDoc> {
+  const saved: JourneysDoc = { students, syncedAt: new Date().toISOString() };
+  if (usingRedis) {
+    await redisCommand(["SET", JOURNEYS_KEY, JSON.stringify(saved)]);
+    return saved;
+  }
+  assertLocal();
+  await fs.mkdir(path.dirname(JOURNEYS_FILE), { recursive: true });
+  await fs.writeFile(JOURNEYS_FILE, JSON.stringify(saved), "utf8");
+  return saved;
 }
