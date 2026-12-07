@@ -19,6 +19,7 @@ export const SORTS = {
   name: "Name, A to Z",
   payment: "Payment — overdue first",
   phase: "Phase — by priority",
+  soonest: "Needs me soonest",
 } as const;
 export type SortKey = keyof typeof SORTS;
 
@@ -42,7 +43,14 @@ const PAYMENT_ORDER: Payment[] = ["Overdue", "Partial", "Pending", "Paid"];
 
 /** Ids in list order. `students` is in roster order, which is also the order
  *  they were added, so inside one join month a later row joined later. */
-export function sortStudents(students: Student[], key: SortKey, at: Date = new Date()): string[] {
+/** `urgency` (lower = sooner, from lib/glance) drives the "soonest" sort; the
+ *  other sorts ignore it. */
+export function sortStudents(
+  students: Student[],
+  key: SortKey,
+  at: Date = new Date(),
+  urgency: Map<string, number> = new Map()
+): string[] {
   const now = at.getMonth();
   const added = new Map(students.map((s, i) => [s.id, i]));
   const left = (s: Student) => (s.status === "Left" ? 1 : 0);
@@ -71,6 +79,8 @@ export function sortStudents(students: Student[], key: SortKey, at: Date = new D
       Number(!onCheckin(a)) - Number(!onCheckin(b)) ||
       PHASE_PRIORITY.indexOf(currentPhase(a)) - PHASE_PRIORITY.indexOf(currentPhase(b)) ||
       newest(a, b),
+    soonest: (a, b) =>
+      (urgency.get(a.id) ?? 99_999) - (urgency.get(b.id) ?? 99_999) || newest(a, b),
   };
 
   return [...students]

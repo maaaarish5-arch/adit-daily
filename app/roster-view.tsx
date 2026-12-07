@@ -14,6 +14,7 @@ import {
   blankStudent,
   currentPhase,
   dueOn,
+  onCheckin,
   examDaysLeft,
   longDay,
   monthCash,
@@ -37,6 +38,17 @@ import { shiftDays } from "@/lib/date";
 import { SORTS, isSortKey, sortStudents, type SortKey } from "@/lib/roster-order";
 import { PLACES, placeLabel } from "@/lib/timezones";
 import HomeTime from "./home-time";
+import { EMPTY_PULSE, type PulseDoc } from "@/lib/pulse";
+import type { TrackerSummary } from "@/lib/trackers";
+import {
+  ago,
+  glanceOf,
+  latestTrackers,
+  meetingLabel,
+  shortDay,
+  trackerEndLabel,
+  type Glance,
+} from "@/lib/glance";
 
 type SyncState = "idle" | "saving" | "saved" | "error";
 
@@ -51,6 +63,9 @@ const SORT_KEY = "adit-daily:roster-sort";
 export default function RosterView() {
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
+  /** Trackers and the hourly pulse (next call, last message): read-only here. */
+  const [trackers, setTrackers] = useState<TrackerSummary[] | null>(null);
+  const [pulse, setPulse] = useState<PulseDoc>(EMPTY_PULSE);
   const [sync, setSync] = useState<SyncState>("idle");
   const [storeError, setStoreError] = useState<string | null>(null);
 
@@ -73,6 +88,15 @@ export default function RosterView() {
   /* --------------------------------- loading -------------------------------- */
 
   const load = useCallback((initial = false) => {
+    // Read-only extras: never block the roster, never hold a save.
+    fetch("/api/trackers", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => Array.isArray(d.trackers) && setTrackers(d.trackers))
+      .catch(() => {});
+    fetch("/api/pulse", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => d && d.students && setPulse(d))
+      .catch(() => {});
     fetch("/api/roster", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
@@ -253,14 +277,26 @@ export default function RosterView() {
   // top, where the new one is being typed into.
   // Headings follow the status each row had at that moment too, so a student
   // just marked Left stays under their old heading until the next sort.
-  type Order = { key: SortKey; ids: string[]; groups: Record<string, Status> };
-  const orderRef = useRef<Order>({ key: sortKey, ids: [], groups: {} });
+  const glances = useMemo(() => {
+    const latest = latestTrackers(trackers ?? []);
+    const now = new Date();
+    return new Map<string, Glance>(
+      students.map((s) => [s.id, glanceOf(s, latest.get(s.id) ?? null, pulse.students[s.id], now)])
+    );
+  }, [students, trackers, pulse]);
+  // The "soonest" order waits for the trackers, then is held like every other.
+  const sortReady = sortKey !== "soonest" || trackers !== null;
+  const orderKey = `${sortKey}:${sortReady}`;
+
+  type Order = { key: string; ids: string[]; groups: Record<string, Status> };
+  const orderRef = useRef<Order>({ key: orderKey, ids: [], groups: {} });
   const order = useMemo(() => {
     const prev = orderRef.current;
     let ids: string[];
     let groups = prev.groups;
-    if (prev.key !== sortKey || prev.ids.length === 0) {
-      ids = sortStudents(students, sortKey);
+    if (prev.key !== orderKey || prev.ids.length === 0) {
+      const urgency = new Map([...glances].map(([id, g]) => [id, g.urgency]));
+      ids = sortStudents(students, sortKey, new Date(), urgency);
       groups = Object.fromEntries(students.map((s) => [s.id, s.status]));
     } else {
       const present = new Set(students.map((s) => s.id));
@@ -268,9 +304,12 @@ export default function RosterView() {
       const known = new Set(kept);
       ids = [...students.filter((s) => !known.has(s.id)).map((s) => s.id), ...kept];
     }
-    orderRef.current = { key: sortKey, ids, groups };
+    orderRef.current = { key: orderKey, ids, groups };
     return orderRef.current;
-  }, [students, sortKey]);
+    // glances is read only when the order is rebuilt, on purpose: a new pulse
+    // must not make rows jump mid-edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [students, orderKey]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -374,6 +413,97 @@ export default function RosterView() {
           <span>outstanding</span>
         </div>
       </div>
+
+      {/* ------------- trials and calls: what needs Dr. Marish next ------------- */}
+      {!loading && (() => {
+        const now = new Date();
+        const trials = students
+          .filter((s) => s.status === "Trial")
+          .map((s) => ({ s, g: glances.get(s.id)! }))
+          .sort((a, b) => a.g.urgency - b.g.urgency);
+        const week = now.getTime() + 7 * 86_400_000;
+        const calls = students
+          .filter((s) => s.status !== "Left")
+          .map((s) => ({ s, g: glances.get(s.id)! }))
+          .filter(({ g }) => g.meetingAt && g.meetingAt.getTime() <= week)
+          .sort((a, b) => a.g.meetingAt!.getTime() - b.g.meetingAt!.getTime());
+        const pulseAge = pulse.updatedAt ? ago(new Date(pulse.updatedAt), now) : null;
+        return (
+          <section className="nextup">
+            <div className="nextup-col">
+              <h3>
+                Trials <b>{trials.length}</b>
+                <span className="nextup-sub">
+                  {trials.filter((t) => t.g.trialOver !== null).length} past their end
+                </span>
+              </h3>
+              {trials.length === 0 ? (
+                <p className="due-empty">Nobody on a trial.</p>
+              ) : (
+                <div className="trial-cards">
+                  {trials.map(({ s, g }) => {
+                    const flag =
+                      g.trialOver !== null ? "over" : !g.tracker ? "none" : g.trackerLeft !== null && g.trackerLeft <= 1 ? "soon" : "ok";
+                    return (
+                      <div className="trial-card" data-flag={flag} key={s.id}>
+                        <div className="tc-top">
+                          <span className="tc-name">{s.name || "(unnamed)"}</span>
+                          {g.trialDay !== null && <span className="tc-day">day {g.trialDay}</span>}
+                        </div>
+                        <div className="tc-end">
+                          {g.trialOver !== null
+                            ? `Overdue ${g.trialOver}d · ended ${shortDay(g.tracker!.end)}`
+                            : g.tracker && g.trackerLeft !== null
+                              ? `Trial ${trackerEndLabel(g.trackerLeft)} · ${shortDay(g.tracker.end)}`
+                              : "No tracker yet"}
+                        </div>
+                        <div className="tc-meta">
+                          <span data-on={String(Boolean(g.meetingAt))}>
+                            {g.meetingAt ? `Call ${meetingLabel(g.meetingAt, now)}` : "No call booked"}
+                          </span>
+                          {g.followUp && <span>Follow-up {g.followUp}</span>}
+                          {g.tracker && (
+                            <span>
+                              {g.tracker.done}/{g.tracker.total} ticked
+                            </span>
+                          )}
+                          {g.lastIn && <span>Last msg {ago(g.lastIn, now)}</span>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            <div className="nextup-col calls">
+              <h3>
+                Calls · next 7 days <b>{calls.length}</b>
+              </h3>
+              {calls.length === 0 ? (
+                <p className="due-empty">
+                  {pulse.updatedAt ? "No calls booked with students this week." : "Waiting for the first calendar read."}
+                </p>
+              ) : (
+                <div className="call-list">
+                  {calls.map(({ s, g }) => (
+                    <div className="call-row" key={s.id} data-status={s.status}>
+                      <span className="call-when">{meetingLabel(g.meetingAt!, now)}</span>
+                      <span className="call-who">
+                        {s.name || "(unnamed)"}
+                        {s.status !== "Active" && <i> · {s.status}</i>}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <p className="nextup-foot">
+                Calls and last messages come from Dr. Marish&apos;s calendar and WhatsApp,
+                read every hour{pulseAge ? ` · last read ${pulseAge}` : ""}.
+              </p>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* ------------------ who is due to pay on the chosen day ------------------ */}
       {dueDay && (() => {
@@ -556,6 +686,7 @@ export default function RosterView() {
             <span>Payment</span>
             <span>Remaining</span>
             <span>Phase</span>
+            <span>Next up</span>
             <span>Notes</span>
             <span />
           </div>
@@ -718,6 +849,34 @@ export default function RosterView() {
                       )}
                     </div>
                   )}
+                  </div>
+                );
+              })()}
+
+              {(() => {
+                const g = glances.get(s.id);
+                if (!g) return <div className="cell next-cell" />;
+                const now = new Date();
+                return (
+                  <div className="cell next-cell">
+                    {g.pausedUntil && <span data-tone="muted">Paused till {shortDay(g.pausedUntil)}</span>}
+                    {g.meetingAt && <span data-tone="call">Call {meetingLabel(g.meetingAt, now)}</span>}
+                    {g.tracker && g.trackerLeft !== null ? (
+                      <span
+                        data-tone={
+                          g.trialOver !== null || (onCheckin(s) && g.trackerLeft < 0)
+                            ? "bad"
+                            : g.trackerLeft <= 2
+                              ? "warn"
+                              : undefined
+                        }
+                      >
+                        {s.status === "Trial" ? "Trial" : "Tracker"} {trackerEndLabel(g.trackerLeft)}
+                      </span>
+                    ) : (
+                      onCheckin(s) && <span data-tone={s.status === "Trial" ? "bad" : "muted"}>No tracker</span>
+                    )}
+                    {g.lastIn && <span data-tone="muted">Msg {ago(g.lastIn, now)}</span>}
                   </div>
                 );
               })()}

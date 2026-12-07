@@ -1284,7 +1284,7 @@ button {
 .grid-row {
   display: grid;
   grid-template-columns:
-    minmax(9rem, 1.5fr) 7.5rem 7.5rem 7.5rem 6.5rem 11rem minmax(10rem, 2fr) 2rem;
+    minmax(9rem, 1.5fr) 7.5rem 7.5rem 7.5rem 6.5rem 11rem 9.5rem minmax(10rem, 2fr) 2rem;
   gap: 0.4rem;
   align-items: center;
 }
@@ -5082,3 +5082,73 @@ select.cell {
 .jr-what { font-size: 0.72rem; color: var(--bone); overflow-wrap: anywhere; }
 .jr-what-exam { color: var(--signal); }
 .jr-sum, .jr-win, .jr-detail { overflow-wrap: anywhere; }
+
+/* ------------- Students tab: trials + calls, and the Next up column ------------- */
+.nextup {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 1.2rem;
+  margin: 1rem 0 1.4rem;
+}
+@media (max-width: 900px) {
+  .nextup { grid-template-columns: minmax(0, 1fr); }
+}
+.nextup h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0 0 0.6rem;
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--bone-faint);
+}
+.nextup h3 b { color: var(--bone); }
+.nextup-sub { letter-spacing: 0.04em; text-transform: none; }
+.trial-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+  gap: 0.5rem;
+}
+.trial-card {
+  border: 1px solid var(--rule-strong);
+  border-left-width: 3px;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.72rem;
+}
+.trial-card[data-flag="over"] { border-left-color: #c8553d; background: rgba(200, 85, 61, 0.07); }
+.trial-card[data-flag="none"] { border-left-color: #c8553d; }
+.trial-card[data-flag="soon"] { border-left-color: #e0a33a; }
+.trial-card[data-flag="ok"] { border-left-color: var(--signal, #cfe855); }
+.tc-top { display: flex; justify-content: space-between; gap: 0.4rem; }
+.tc-name { font-weight: 600; color: var(--bone); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-day { color: var(--bone-faint); white-space: nowrap; }
+.tc-end { margin: 0.2rem 0 0.35rem; color: var(--bone); }
+.trial-card[data-flag="over"] .tc-end, .trial-card[data-flag="none"] .tc-end { color: #e07a62; }
+.tc-meta { display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem; color: var(--bone-faint); font-size: 0.66rem; }
+.tc-meta [data-on="true"] { color: var(--signal, #cfe855); }
+.call-list { display: flex; flex-direction: column; }
+.call-row {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.74rem;
+}
+.call-when { color: var(--signal, #cfe855); white-space: nowrap; }
+.call-who { color: var(--bone); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.call-who i { color: var(--bone-faint); font-style: normal; }
+.nextup-foot { margin: 0.6rem 0 0; font-size: 0.6rem; color: var(--bone-faint); }
+.next-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: 0.66rem;
+  line-height: 1.25;
+  color: var(--bone);
+}
+.next-cell [data-tone="call"] { color: var(--signal, #cfe855); }
+.next-cell [data-tone="warn"] { color: #e0a33a; }
+.next-cell [data-tone="bad"] { color: #e07a62; }
+.next-cell [data-tone="muted"] { color: var(--bone-faint); }

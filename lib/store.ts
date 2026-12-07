@@ -7,6 +7,7 @@
 // Local dev with no env vars: a JSON file under .data/ so the app is runnable
 // before anything is provisioned. Swapping backends means touching only this file.
 
+import { EMPTY_PULSE, cleanPulse, type PulseDoc } from "./pulse";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { DayKey } from "./date";
@@ -84,6 +85,7 @@ const sandbox: Map<string, unknown> = ((globalThis as { __aditSandbox?: Map<stri
 function liveRouteFor(key: string): string | null {
   if (key === "adit:roster") return "/api/roster";
   if (key === "adit:todos") return "/api/todos";
+  if (key === "adit:pulse") return "/api/pulse";
   let m = /^adit:checkin:(\d{4}-\d{2}-\d{2})$/.exec(key);
   if (m) return `/api/checkin?date=${m[1]}`;
   m = /^adit:p0checkin:(\d{4}-\d{2}-\d{2})$/.exec(key);
@@ -1101,6 +1103,43 @@ export async function putSalesSync(sync: SalesSync): Promise<void> {
     return;
   }
   await redisCommand(["SET", SALES_SYNC, JSON.stringify(sync)]);
+}
+
+/* ---------------------------------- pulse --------------------------------- */
+// Claude's hourly read of the calendar and WhatsApp (lib/pulse.ts). One key,
+// written whole by the monitor; nothing else writes it.
+
+const PULSE_KEY = "adit:pulse";
+const PULSE_FILE = path.join(process.cwd(), ".data", "pulse.json");
+
+export async function getPulse(): Promise<PulseDoc> {
+  if (usingRedis) {
+    const raw = await redisCommand(["GET", PULSE_KEY]);
+    if (!raw) return EMPTY_PULSE;
+    try {
+      return cleanPulse(typeof raw === "string" ? JSON.parse(raw) : raw);
+    } catch {
+      return EMPTY_PULSE;
+    }
+  }
+  assertLocal();
+  try {
+    return cleanPulse(JSON.parse(await fs.readFile(PULSE_FILE, "utf8")));
+  } catch {
+    return EMPTY_PULSE;
+  }
+}
+
+export async function putPulse(students: PulseDoc["students"]): Promise<PulseDoc> {
+  const saved: PulseDoc = { updatedAt: new Date().toISOString(), students };
+  if (usingRedis) {
+    await redisCommand(["SET", PULSE_KEY, JSON.stringify(saved)]);
+    return saved;
+  }
+  assertLocal();
+  await fs.mkdir(path.dirname(PULSE_FILE), { recursive: true });
+  await fs.writeFile(PULSE_FILE, JSON.stringify(saved, null, 2), "utf8");
+  return saved;
 }
 
 /* -------------------------------- trackers -------------------------------- */
