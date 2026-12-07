@@ -94,7 +94,7 @@ export function glanceOf(
     trackerLeft,
     trialDay,
     trialOver,
-    followUp: fu ? fu[1].trim().slice(0, 60) : "",
+    followUp: fu && !/^(none|not set|tbd|-)/i.test(fu[1].trim()) ? fu[1].trim().slice(0, 60) : "",
     meetingAt: nextMeeting,
     meetingTitle: nextMeeting ? pulse?.nextMeetingTitle ?? "" : "",
     lastIn: when(pulse?.lastStudentMsgAt ?? ""),

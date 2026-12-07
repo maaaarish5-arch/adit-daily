@@ -1201,6 +1201,17 @@ export async function getTracker(
 
 /** Every tracker, newest first, with its progress. */
 export async function trackerSummaries(): Promise<TrackerSummary[]> {
+  // A preview's sandbox holds no tracker keys, so it would show nobody as having
+  // a tracker. Read the live list instead (read-only, like every sandbox read).
+  if (previewSandbox) {
+    try {
+      const res = await fetch(LIVE_SITE + "/api/trackers", { cache: "no-store" });
+      const d = (await res.json()) as { trackers?: TrackerSummary[] };
+      return Array.isArray(d.trackers) ? d.trackers : [];
+    } catch {
+      return [];
+    }
+  }
   const out: TrackerSummary[] = [];
   if (!usingRedis) {
     const f = await readTrackersFile();
