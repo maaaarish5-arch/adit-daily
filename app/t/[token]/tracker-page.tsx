@@ -14,6 +14,7 @@
 // many?" for reference and stay a single tick. That question is optional: ×
 // closes it for good, leaving an "Add count" link.
 
+import { Linked } from "./linkify";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   SPLITS,
@@ -60,7 +61,7 @@ const dayParts = (k: string) => {
 function Rich({ text }: { text: string }) {
   return (
     <>
-      {text.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))}
+      {text.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <strong key={i}><Linked text={part} /></strong> : <Linked key={i} text={part} />))}
     </>
   );
 }
@@ -303,8 +304,8 @@ export default function TrackerPage({
               {c.title && <h3>{c.title}</h3>}
               {c.rows.map((r, j) => (
                 <div key={j}>
-                  {r.label}
-                  <span>{r.value}</span>
+                  <Linked text={r.label} />
+                  <span><Linked text={r.value} /></span>
                 </div>
               ))}
             </div>
@@ -348,7 +349,7 @@ export default function TrackerPage({
                 <div className="trk-sys-head">
                   <div>
                     <h2>{s.title || tracker.title}</h2>
-                    {s.sub && <div className="trk-dates">{s.sub}</div>}
+                    {s.sub && <div className="trk-dates"><Linked text={s.sub} /></div>}
                   </div>
                   {list.length > 0 && (
                     <div>
@@ -479,9 +480,9 @@ function TaskRow({
       )}
       <div className="trk-tx">
         <strong onClick={blocks ? undefined : tick} data-click={String(!blocks)}>
-          {task.text}
+          <Linked text={task.text} />
         </strong>
-        {task.meta && <small>{task.meta}</small>}
+        {task.meta && <small><Linked text={task.meta} /></small>}
 
         {task.pick && <FormPicker form={form} taskId={task.id} send={send} where={where} />}
 

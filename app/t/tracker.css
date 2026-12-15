@@ -1053,3 +1053,15 @@ body:has(.trk.trk-dark) {
   --field: #0f1a1c;
   --box-line: #3a4d50;
 }
+
+/* Resource names and URLs in a plan are links (see linkify.tsx). */
+.trk a.trk-a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.trk a.trk-a:hover {
+  text-decoration-color: currentColor;
+}
