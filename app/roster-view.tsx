@@ -56,6 +56,7 @@ export default function RosterView() {
 
   const [monthFilter, setMonthFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [showArchive, setShowArchive] = useState(false);
   const [phaseFilter, setPhaseFilter] = useState("all");
   const [paymentFilter, setPaymentFilter] = useState("all");
   const [query, setQuery] = useState("");
@@ -224,11 +225,15 @@ export default function RosterView() {
     }, 30);
   };
 
-  const removeStudent = (id: string) => {
+  const archiveStudent = (id: string) => {
     const s = students.find((x) => x.id === id);
     const label = s?.name?.trim() || "this unnamed row";
-    if (!confirm(`Remove ${label} from the tracker? This cannot be undone.`)) return;
-    commit(students.filter((x) => x.id !== id));
+    if (s?.archivedAt) {
+      update(id, { archivedAt: "" });
+      return;
+    }
+    if (!confirm(`Move ${label} to the roster archive? Their record and payment history will be kept.`)) return;
+    update(id, { archivedAt: today() });
   };
 
   /* --------------------------------- derived -------------------------------- */
@@ -276,6 +281,7 @@ export default function RosterView() {
     const q = query.trim().toLowerCase();
     const byId = new Map(students.map((s) => [s.id, s]));
     return order.ids.map((id) => byId.get(id)!).filter((s) => {
+      if (Boolean(s.archivedAt) !== showArchive) return false;
       if (monthFilter !== "all" && s.month !== monthFilter) return false;
       if (statusFilter !== "all" && s.status !== statusFilter) return false;
       if (phaseFilter !== "all" && String(currentPhase(s)) !== phaseFilter) return false;
@@ -289,15 +295,20 @@ export default function RosterView() {
       if (q && !`${s.name} ${s.notes}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [students, order, monthFilter, statusFilter, phaseFilter, paymentFilter, query]);
+  }, [students, order, monthFilter, statusFilter, phaseFilter, paymentFilter, query, showArchive]);
 
-  const all = totals(students);
+  const liveStudents = students.filter((s) => !s.archivedAt);
+  const archivedCount = students.length - liveStudents.length;
+  const archivedLeftCount = students.filter((s) => s.archivedAt && s.status === "Left").length;
+  const archivedTrialCount = students.filter((s) => s.archivedAt && s.status === "Trial ended").length;
+  const all = totals(liveStudents);
+  const pipeline = totals(liveStudents);
   const due = useMemo(
-    () => (dueDay ? dueOn(students, dueDay) : []),
-    [students, dueDay]
+    () => (dueDay ? dueOn(liveStudents, dueDay) : []),
+    [liveStudents, dueDay]
   );
   const view = totals(shown);
-  const filtered = shown.length !== students.length;
+  const filtered = shown.length !== (showArchive ? archivedCount : liveStudents.length);
 
   /* --------------------------------- render --------------------------------- */
 
@@ -330,7 +341,7 @@ export default function RosterView() {
       )}
 
       {monthFilter !== "all" && (() => {
-        const mc = monthCash(students, monthFilter);
+        const mc = monthCash(liveStudents, monthFilter);
         return (
           <div className="stats month-cash">
             <div className="stat">
@@ -352,7 +363,7 @@ export default function RosterView() {
       <div className="stats">
         <div className="stat">
           <b>{all.students}</b>
-          <span>on the tracker</span>
+          <span>in students</span>
         </div>
         <div className="stat">
           <b>{all.active}</b>
@@ -361,6 +372,10 @@ export default function RosterView() {
         <div className="stat">
           <b>{all.paid}</b>
           <span>paid up</span>
+        </div>
+        <div className="stat">
+          <b>{all.passed}</b>
+          <span>passed Step 1</span>
         </div>
         <div className="stat" data-flag={String(all.owedBy > 0)}>
           <b>{all.owedBy}</b>
@@ -373,6 +388,27 @@ export default function RosterView() {
           <b className="stat-money">{outstandingLabel(all)}</b>
           <span>outstanding</span>
         </div>
+      </div>
+
+      <div className="stats pipeline-stats">
+        <div className="stat">
+          <b className="stat-money">{outstandingLabel({ ...all, outstanding: pipeline.pipeline })}</b>
+          <span>pipeline value if converted</span>
+        </div>
+        <div className="stat">
+          <b>{pipeline.pipelineUnknown}</b>
+          <span>active trials without a quoted fee</span>
+        </div>
+      </div>
+
+      <div className="roster-views" role="tablist" aria-label="Roster view">
+        <button type="button" role="tab" aria-selected={!showArchive} onClick={() => setShowArchive(false)}>
+          Students <b>{liveStudents.length}</b>
+        </button>
+        <button type="button" role="tab" aria-selected={showArchive} onClick={() => setShowArchive(true)}>
+          Archive <b>{archivedCount}</b>
+          <small>{archivedLeftCount} left · {archivedTrialCount} trials ended</small>
+        </button>
       </div>
 
       {/* ------------------ who is due to pay on the chosen day ------------------ */}
@@ -605,6 +641,7 @@ export default function RosterView() {
                     ))}
                   </select>
                   <HomeTime tz={s.tz} />
+                  {s.passedStep1 && <b className="passed-badge">Passed Step 1</b>}
                 </div>
               </div>
 
@@ -731,11 +768,11 @@ export default function RosterView() {
 
               <button
                 className="remove"
-                onClick={() => removeStudent(s.id)}
-                aria-label={`Remove ${s.name || "student"}`}
-                title="Remove from tracker"
+                onClick={() => archiveStudent(s.id)}
+                aria-label={`${s.archivedAt ? "Restore" : "Archive"} ${s.name || "student"}`}
+                title={s.archivedAt ? "Restore to Students" : "Move to Archive"}
               >
-                ×
+                {s.archivedAt ? "↩" : "×"}
               </button>
             </div>
 
@@ -755,6 +792,23 @@ export default function RosterView() {
                       ))}
                     </select>
                   </label>
+
+                  {(s.status === "Trial" || s.status === "Pending" || s.pipelineValue !== null) && (
+                    <label className="pp-field">
+                      <span>Quoted pipeline value</span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={s.pipelineValue ?? ""}
+                        onChange={(e) =>
+                          update(s.id, {
+                            pipelineValue: e.target.value === "" ? null : Math.max(0, Number(e.target.value) || 0),
+                          })
+                        }
+                        placeholder="Not quoted"
+                      />
+                    </label>
+                  )}
 
                   <label className="pp-field">
                     <span>Full fee</span>

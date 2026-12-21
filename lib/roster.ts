@@ -12,6 +12,7 @@ export const STATUSES = [
   "Paused",
   // On a trial, not enrolled yet. Checked in daily like Active, shown orange.
   "Trial",
+  "Trial ended",
   // Exam written, results not out yet. Set by itself the day after the exam
   // date (see "exam follow-up"); off the daily check-in like Completed.
   "Awaiting results",
@@ -25,8 +26,8 @@ export const STATUSES = [
 export type Status = (typeof STATUSES)[number];
 
 /** Active and Trial students are both on the daily check-in. */
-export function onCheckin(s: { status: Status }): boolean {
-  return s.status === "Active" || s.status === "Trial";
+export function onCheckin(s: { status: Status; archivedAt?: string }): boolean {
+  return !s.archivedAt && (s.status === "Active" || s.status === "Trial");
 }
 
 export const PAYMENTS = ["Paid", "Partial", "Pending", "Overdue"] as const;
@@ -317,6 +318,12 @@ export type Student = {
   /** Month they joined. */
   month: string;
   status: Status;
+  /** Moved out of the live roster but retained in the Archive view. */
+  archivedAt: string;
+  /** Passed Step 1; independent of current enrolment status. */
+  passedStep1: boolean;
+  /** Quoted potential value for an unconverted prospect; null means no quote found. */
+  pipelineValue: number | null;
   /** As last set by hand. Read it through currentPhase(), which applies the
    *  two-week Phase 1 → Phase 2 move. */
   phase: Phase;
@@ -415,6 +422,11 @@ export function cleanStudent(raw: unknown, index: number): Student | null {
       ? (r.month as string)
       : MONTHS[new Date().getMonth()],
     status,
+    archivedAt: cleanDate(r.archivedAt),
+    passedStep1: r.passedStep1 === true,
+    pipelineValue: r.pipelineValue === null || r.pipelineValue === undefined
+      ? null
+      : cleanMoney(r.pipelineValue),
     // Students on the tracker before phases existed are past their first two
     // weeks, so they start in Maintenance.
     phase: PHASES.includes(r.phase as Phase) ? (r.phase as Phase) : 2,
@@ -458,6 +470,9 @@ export function blankStudent(): Student {
     name: "",
     month: MONTHS[new Date().getMonth()],
     status: "Active",
+    archivedAt: "",
+    passedStep1: false,
+    pipelineValue: null,
     phase: 1,
     phaseSince: today(),
     examDate: "",
@@ -621,18 +636,28 @@ export type Totals = {
   paid: number;
   /** Outstanding is kept per currency — summing dollars and rupees would be a lie. */
   outstanding: Record<Currency, number>;
+  passed: number;
+  pipeline: Record<Currency, number>;
+  pipelineUnknown: number;
 };
 
 export function totals(students: Student[]): Totals {
   const outstanding: Record<Currency, number> = { USD: 0, INR: 0 };
+  const pipeline: Record<Currency, number> = { USD: 0, INR: 0 };
   let owedBy = 0;
   let paidUp = 0;
+  let pipelineUnknown = 0;
 
   for (const s of students) {
     const sum = summarise(s);
     outstanding[s.currency] += sum.remaining;
     if (sum.status === "Paid") paidUp += 1;
     else owedBy += 1;
+    if (s.pipelineValue !== null && ["Trial", "Pending", "Paused", "Trial ended"].includes(s.status)) {
+      pipeline[s.currency] += s.pipelineValue;
+    } else if (s.status === "Trial" && !s.archivedAt) {
+      pipelineUnknown += 1;
+    }
   }
 
   return {
@@ -641,6 +666,9 @@ export function totals(students: Student[]): Totals {
     owedBy,
     paid: paidUp,
     outstanding,
+    passed: students.filter((s) => s.passedStep1).length,
+    pipeline,
+    pipelineUnknown,
   };
 }
 

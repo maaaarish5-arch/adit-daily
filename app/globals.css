@@ -1217,6 +1217,41 @@ button {
   margin-bottom: 1.3rem;
 }
 
+.roster-views {
+  display: flex;
+  gap: 0.4rem;
+  margin: -0.4rem 0 1rem;
+}
+
+.roster-views button {
+  border: 1px solid var(--rule);
+  padding: 0.5rem 0.8rem;
+  color: var(--bone-faint);
+  background: var(--ink-lift);
+  font: inherit;
+  font-size: 0.65rem;
+}
+
+.roster-views button[aria-selected="true"] {
+  color: var(--bone);
+  border-color: var(--bone-faint);
+}
+
+.roster-views button small {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--bone-faint);
+  font-size: 0.55rem;
+}
+
+.passed-badge {
+  color: var(--signal);
+  font-size: 0.5rem;
+  letter-spacing: 0.08em;
+  margin-left: 0.35rem;
+  text-transform: uppercase;
+}
+
 .stat {
   background: var(--ink-lift);
   padding: 0.9rem 1rem;
