@@ -666,7 +666,11 @@ export function totals(students: Student[]): Totals {
     owedBy,
     paid: paidUp,
     outstanding,
-    passed: students.filter((s) => s.passedStep1).length,
+    passed: new Set(
+      students
+        .filter((s) => s.passedStep1)
+        .map((s) => s.name.trim().replace(/\s*\(step 2\)$/i, "").toLowerCase())
+    ).size,
     pipeline,
     pipelineUnknown,
   };
