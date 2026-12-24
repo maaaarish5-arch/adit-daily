@@ -178,7 +178,7 @@ export async function POST(req: Request, { params }: Ctx) {
     const value = pill as number | null;
     const gone = left as { key: string; value: number | null } | null;
     const made = madeForm as number | null;
-    if (((l && value !== null) || gone || made !== null) && studentId) {
+    if (((l && value !== null) || gone || made !== null) && studentId && !token.startsWith("w_")) {
       await updateRoster((students) => {
         let found = false;
         const next = students.map((s) => {

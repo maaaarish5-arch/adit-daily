@@ -1147,6 +1147,12 @@ const parseJson = (raw: unknown) => (typeof raw === "string" ? JSON.parse(raw) :
 export async function getTracker(
   token: string
 ): Promise<{ tracker: Tracker; state: TrackerState } | null> {
+  if (token.startsWith('w_')) {
+    if(!/^w_[a-f0-9]{32}$/.test(token)) return null
+    const tracker=cleanTracker(parseJson(await webinarFile(token)))
+    if (!tracker || tracker.archived) return null
+    return {tracker,state:cleanState(parseJson(await webinarFile('ticks-'+token)))}
+  }
   if (!usingRedis) {
     const f = await readTrackersFile();
     const tracker = cleanTracker(f.plans[token]);
@@ -1210,6 +1216,7 @@ export async function updateTrackerState(
     if (!found) return null;
     const next = change(found.tracker, found.state);
     if (!next) return found.state;
+    if(token.startsWith("w_")) { await saveWebinarFile("ticks-"+token,next); return next }
     if (!usingRedis) {
       const f = await readTrackersFile();
       f.states[token] = next;
@@ -1271,3 +1278,23 @@ export async function putJourneys(students: Journey[]): Promise<JourneysDoc> {
   await fs.writeFile(JOURNEYS_FILE, JSON.stringify(saved), "utf8");
   return saved;
 }
+
+// Webinar drafts never enter the mentorship roster or tracker index.
+export async function webinarFile(key: string): Promise<string | null> {
+  if (!/^[a-zA-Z0-9_-]{1,60}$/.test(key)) throw Error('Invalid webinar key')
+  if (usingRedis) return await redisCommand(['GET','webinar:'+key]) as string | null
+  assertLocal()
+  try { return await fs.readFile(path.join(process.cwd(),'.data','web-'+key+'.json'),'utf8') }
+  catch(e) { if ((e as NodeJS.ErrnoException).code==='ENOENT') return null; throw e }
+}
+export async function saveWebinarFile(key: string,value: unknown) {
+  if (!/^[a-zA-Z0-9_-]{1,60}$/.test(key)) throw Error('Invalid webinar key')
+  const raw=JSON.stringify(value)
+  if (usingRedis) {await redisCommand(['SET','webinar:'+key,raw]);return}
+  assertLocal()
+  const file=path.join(process.cwd(),'.data','web-'+key+'.json')
+  await fs.mkdir(path.dirname(file),{recursive:true})
+  await fs.writeFile(file+'.tmp',raw,{mode:0o600})
+  await fs.rename(file+'.tmp',file)
+}
+export async function webinarEdit<T>(fn:()=>Promise<T>) {return trkSerial(fn)}
