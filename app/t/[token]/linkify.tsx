@@ -43,7 +43,7 @@ const RULES: Rule[] = [
   [/\bVault Assessments?\b/, () => `${V}/assessment`],
   [/\bUSMLE Vault\b/, () => V],
   [/\b(?:HY|High[- ]Yield) (?:Pharm\w*|Biostat\w*|[A-Z][\w]*) PDF\b/, () => `${V}/university`],
-  [/\b(?:The )?FA Guide\b/, (_m, line) => {
+  [/\b(?:The )?(?:FA|First Aid) Guide\b/, (_m, line) => {
     const hit = SYSTEMS.find(([re]) => re.test(line));
     return hit && !isStep2(line) ? `${V}/vault/${hit[1]}` : `${V}/vault`;
   }],
