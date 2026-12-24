@@ -55,6 +55,7 @@ export async function POST(req: Request) {
   }
 
   try {
+    if (typeof body.token === "string" && body.token.startsWith("w_")) return NextResponse.json({error:"Use Webinar Students"},{status:403});
     if (body.action === "archive") {
       if (typeof body.token !== "string" || typeof body.archived !== "boolean") {
         return NextResponse.json({ error: "bad request" }, { status: 400 });
