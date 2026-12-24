@@ -1,5 +1,6 @@
 // Only exact, pre-approved publication requests. No student data or access keys.
 export const approved = new Set([
+  "402ad1cabb104bf873112bdac77d05bc68f31be3654196817d025425e74e7418",
   "1bbd25114d18dc548a011c38c9c4b6d35dfe5ef075803762b0e35f3e597ef463",
   "3dd9bdec30cb434a4e20623081631d6afccc5f424d7e52749cdd9ec906200d09",
   "3df803987ed56b25aa8f11d8c6732ea46567e8dcc5f83cd0185d147ab89e8db7",
