@@ -574,6 +574,20 @@ export function shortDate(key: string, thisYear = new Date().getFullYear()): str
   return `${a.d} ${SHORT_MONTHS[a.m - 1]}${a.y !== thisYear ? ` ${a.y}` : ""}`;
 }
 
+/** A plain (unsplit) UWorld / AMBOSS task where the student solves questions:
+ *  it gets the two boxes too (their %, and the qbank's own average), with no
+ *  pill. Read from the text, so every tracker, old and new, has them.
+ *  Marish, 26 Dec: students didn't know where to enter scores. */
+const QBANK_RE = /\b(UWorld|AMBOSS)\b/i;
+const QBANK_DO_RE = /create test|\bblocks?\b|\bQs\b|questions|all remaining|\bstart\b|^\s*(UWorld|AMBOSS)\b/i;
+const QBANK_NOT_RE = /how to solve|screenshot|\bNOT (UWorld|AMBOSS)|\btask\b|University|watch/i;
+export function qbankOf(task: { text: string; split: SplitKind | null; score: ScoreLink | null }): "UWorld" | "AMBOSS" | null {
+  if (task.split || task.score) return null;
+  const m = QBANK_RE.exec(task.text);
+  if (!m || !QBANK_DO_RE.test(task.text) || QBANK_NOT_RE.test(task.text)) return null;
+  return /uworld/i.test(task.text) ? "UWorld" : "AMBOSS";
+}
+
 /** What a score task asks for: "UWorld average" for a system, "Score" for an NBME. */
 export function scorePrompt(link: ScoreLink): string {
   return link.kind === "sys" ? "UWorld average" : `NBME ${link.key} score`;

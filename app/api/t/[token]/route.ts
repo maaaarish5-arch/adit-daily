@@ -6,6 +6,7 @@ import {
   makeSetup,
   pillValue,
   scoreOf,
+  qbankOf,
   setupFor,
   unitsOf,
   type ScoreLink,
@@ -166,8 +167,9 @@ export async function POST(req: Request, { params }: Ctx) {
         if (unitsOf(task, setupFor(task, current)).length) {
           return fail(400, "tick this task's parts instead");
         }
-        if (hasScore && !task.score) return fail(400, "this task doesn't take scores");
-        if (hasAvg && task.score?.kind !== "sys") return fail(400, "only UWorld tasks take a UWorld average");
+        const qb = qbankOf(task);
+        if (hasScore && !task.score && !qb) return fail(400, "this task doesn't take scores");
+        if (hasAvg && task.score?.kind !== "sys" && !qb) return fail(400, "only UWorld / AMBOSS tasks take an average");
         if (done === false) delete next.done[task.id];
         else mark(task.id);
         link = scoreOf(task, next);

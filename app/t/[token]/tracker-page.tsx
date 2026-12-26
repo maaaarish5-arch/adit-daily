@@ -24,6 +24,7 @@ import {
   formOf,
   makeSetup,
   pillValue,
+  qbankOf,
   scorePrompt,
   setupAnswers,
   setupFor,
@@ -580,6 +581,28 @@ function TaskRow({
               />
             ))}
           </div>
+        )}
+
+        {qbankOf(task) && (
+          <>
+            <div className="trk-uw-hint">
+              Done? Type <b>Your score</b> and the <b>{qbankOf(task)} average</b>, both from the results page. Several blocks today: the overall %.
+            </div>
+            <div className="trk-scores">
+              <ScoreBox
+                id={`${where}-${task.id}`}
+                label="Your score"
+                value={state.done[task.id]?.score}
+                onSave={(score) => send({ taskId: task.id, score }, (s) => withPct(s, task.id, "score", score))}
+              />
+              <ScoreBox
+                id={`${where}-${task.id}-avg`}
+                label={`${qbankOf(task)} average`}
+                value={state.done[task.id]?.avg}
+                onSave={(avg) => send({ taskId: task.id, avg }, (s) => withPct(s, task.id, "avg", avg))}
+              />
+            </div>
+          </>
         )}
 
         {!split && task.score && (
