@@ -45,6 +45,8 @@ export async function GET(_req: Request, { params }: Ctx) {
  *                                    didn't say which one (`pick`)
  *   { taskId, unit, done?, score? }  tick or score unit n of a split task
  * A score also ticks. `score: null` clears a score and keeps the tick.
+ * `avg` (UWorld tasks only) is UWorld's own average for that block, sent the
+ * same way as `score` and on its own or together with it.
  */
 export async function POST(req: Request, { params }: Ctx) {
   const { token } = await params;
@@ -65,6 +67,11 @@ export async function POST(req: Request, { params }: Ctx) {
   const hasScore = body.score !== undefined;
   const pct = body.score === null ? null : cleanPct(body.score);
   if (hasScore && body.score !== null && pct === null) {
+    return NextResponse.json({ error: "Enter a % from 0 to 100" }, { status: 400 });
+  }
+  const hasAvg = body.avg !== undefined;
+  const avgPct = body.avg === null ? null : cleanPct(body.avg);
+  if (hasAvg && body.avg !== null && avgPct === null) {
     return NextResponse.json({ error: "Enter a % from 0 to 100" }, { status: 400 });
   }
 
@@ -99,6 +106,8 @@ export async function POST(req: Request, { params }: Ctx) {
         const m: TaskMark = { at: prev && !hasScore ? prev.at : now };
         const s = hasScore ? pct : prev?.score;
         if (s !== null && s !== undefined) m.score = s;
+        const a = hasAvg ? avgPct : prev?.avg;
+        if (a !== null && a !== undefined) m.avg = a;
         next.done[id] = m;
       };
 
@@ -149,6 +158,7 @@ export async function POST(req: Request, { params }: Ctx) {
         // (an assessment doesn't); `link` below is what decides the pill.
         const u = unitsOf(task, setupFor(task, current))[(unit as number) - 1];
         if (!u) return fail(404, "not found");
+        if (hasAvg && task.split !== "uworld") return fail(400, "only UWorld blocks take a UWorld average");
         if (done === false) delete next.done[u.id];
         else mark(u.id);
         link = scoreOf(task, next);
@@ -157,6 +167,7 @@ export async function POST(req: Request, { params }: Ctx) {
           return fail(400, "tick this task's parts instead");
         }
         if (hasScore && !task.score) return fail(400, "this task doesn't take scores");
+        if (hasAvg && task.score?.kind !== "sys") return fail(400, "only UWorld tasks take a UWorld average");
         if (done === false) delete next.done[task.id];
         else mark(task.id);
         link = scoreOf(task, next);

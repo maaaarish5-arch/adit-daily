@@ -23,8 +23,10 @@
 
 import { SYSTEMS, cleanForm, cleanPct } from "./progress";
 
-/** A tick and, for score tasks, the % entered. */
-export type TaskMark = { at: string; score?: number };
+/** A tick and, for score tasks, the % entered. On UWorld, `avg` is UWorld's
+ *  own average for that block (shown next to the student's % on its results
+ *  page), so we see the student against everyone else. Marish, 26 Dec. */
+export type TaskMark = { at: string; score?: number; avg?: number };
 
 /** How a split task was divided: `total` questions in blocks of `per`. For a
  *  reference-only kind (pages, cards, videos) `per` equals `total`. */
@@ -482,7 +484,11 @@ export function cleanState(raw: unknown): TrackerState {
       const at = stamp(m.at);
       if (!at) continue;
       const score = cleanPct(m.score);
-      done[id] = score === null ? { at } : { at, score };
+      const avg = cleanPct(m.avg);
+      const mk: TaskMark = { at };
+      if (score !== null) mk.score = score;
+      if (avg !== null) mk.avg = avg;
+      done[id] = mk;
     }
   }
   const setup: Record<string, Setup> = {};

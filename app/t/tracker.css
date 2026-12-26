@@ -1065,3 +1065,31 @@ body:has(.trk.trk-dark) {
 .trk a.trk-a:hover {
   text-decoration-color: currentColor;
 }
+
+/* UWorld: where to type the scores, and the two boxes side by side (26 Dec). */
+.trk-uw-hint {
+  margin: 4px 0 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.trk-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.trk-unit-scores {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+@media (max-width: 560px) {
+  .trk-unit[data-uw="true"] .trk-unit-scores {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+  }
+}

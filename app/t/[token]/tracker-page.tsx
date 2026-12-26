@@ -43,11 +43,22 @@ type Body = {
   taskId: string;
   done?: boolean;
   score?: number | null;
+  avg?: number | null;
   unit?: number;
   setup?: { a: string; b: string } | null;
   skip?: boolean;
   form?: string | null;
 };
+/** The state with one % set (or cleared) on a mark: the student's `score`, or
+ *  UWorld's own `avg` for that block. Setting either also ticks. */
+function withPct(s: TrackerState, id: string, key: "score" | "avg", v: number | null): TrackerState {
+  const prev = s.done[id] ?? { at: new Date().toISOString() };
+  const m = { ...prev };
+  if (v === null) delete m[key];
+  else m[key] = v;
+  return { ...s, done: { ...s.done, [id]: m } };
+}
+
 type Send = (body: Body, optimistic?: (s: TrackerState) => TrackerState) => Promise<string | null>;
 
 const DARK_KEY = "adit-trk-dark";
@@ -464,6 +475,12 @@ function TaskRow({
           10
       ) / 10
     : null;
+  // UWorld: the block's own average next to the student's (Marish, 26 Dec).
+  const isUw = split === "uworld";
+  const avgUnits = units.filter((u) => state.done[u.id]?.avg !== undefined);
+  const uwAvg = avgUnits.length
+    ? Math.round((avgUnits.reduce((a, u) => a + state.done[u.id]!.avg! * u.size, 0) / avgUnits.reduce((a, u) => a + u.size, 0)) * 10) / 10
+    : null;
 
   return (
     <div className="trk-task" data-done={String(on)} data-split={String(blocks)}>
@@ -527,7 +544,13 @@ function TaskRow({
                 {scored && avg !== null && (
                   <>
                     {" "}
-                    · avg <b>{avg}%</b>
+                    · {isUw ? "you" : "avg"} <b>{avg}%</b>
+                  </>
+                )}
+                {isUw && uwAvg !== null && (
+                  <>
+                    {" "}
+                    · UWorld avg <b>{uwAvg}%</b>
                   </>
                 )}
               </span>
@@ -537,6 +560,11 @@ function TaskRow({
                 </button>
               )}
             </div>
+            {isUw && (
+              <div className="trk-uw-hint">
+                After each block: tick it, then type <b>Your score</b> and the <b>UWorld average</b>. Both are on the block&rsquo;s results page in UWorld.
+              </div>
+            )}
             {units.map((u, i) => (
               <UnitRow
                 key={u.id}
@@ -545,6 +573,7 @@ function TaskRow({
                 label={u.label}
                 mark={state.done[u.id]}
                 scored={scored}
+                uw={isUw}
                 where={where}
                 send={send}
                 unitId={u.id}
@@ -554,20 +583,22 @@ function TaskRow({
         )}
 
         {!split && task.score && (
-          <ScoreBox
-            id={`${where}-${task.id}`}
-            label={scorePrompt(task.score)}
-            value={state.done[task.id]?.score}
-            onSave={(score) =>
-              send({ taskId: task.id, score }, (s) => ({
-                ...s,
-                done: {
-                  ...s.done,
-                  [task.id]: score === null ? { at: s.done[task.id]?.at ?? new Date().toISOString() } : { at: s.done[task.id]?.at ?? new Date().toISOString(), score },
-                },
-              }))
-            }
-          />
+          <div className="trk-scores">
+            <ScoreBox
+              id={`${where}-${task.id}`}
+              label={task.score.kind === "sys" ? "Your UWorld score" : scorePrompt(task.score)}
+              value={state.done[task.id]?.score}
+              onSave={(score) => send({ taskId: task.id, score }, (s) => withPct(s, task.id, "score", score))}
+            />
+            {task.score.kind === "sys" && (
+              <ScoreBox
+                id={`${where}-${task.id}-avg`}
+                label="UWorld average"
+                value={state.done[task.id]?.avg}
+                onSave={(avg) => send({ taskId: task.id, avg }, (s) => withPct(s, task.id, "avg", avg))}
+              />
+            )}
+          </div>
         )}
       </div>
     </div>
@@ -851,6 +882,7 @@ function UnitRow({
   label,
   mark,
   scored,
+  uw,
   where,
   send,
 }: {
@@ -858,8 +890,9 @@ function UnitRow({
   n: number;
   unitId: string;
   label: string;
-  mark: { at: string; score?: number } | undefined;
+  mark: { at: string; score?: number; avg?: number } | undefined;
   scored: boolean;
+  uw?: boolean;
   where: string;
   send: Send;
 }) {
@@ -872,29 +905,34 @@ function UnitRow({
       return { ...s, done };
     });
   return (
-    <div className="trk-unit" data-done={String(on)}>
+    <div className="trk-unit" data-done={String(on)} data-uw={String(Boolean(uw))}>
       <button className="trk-tick small" data-on={String(on)} role="checkbox" aria-checked={on} aria-label={label} onClick={toggle}>
         <Check />
       </button>
       <span className="trk-unit-label" onClick={toggle}>
         {label}
       </span>
-      {scored && (
-        <ScoreBox
-          id={`${where}-${unitId}`}
-          label="Score"
-          value={mark?.score}
-          compact
-          onSave={(score) =>
-            send({ taskId, unit: n, score }, (s) => ({
-              ...s,
-              done: {
-                ...s.done,
-                [unitId]: score === null ? { at: s.done[unitId]?.at ?? new Date().toISOString() } : { at: s.done[unitId]?.at ?? new Date().toISOString(), score },
-              },
-            }))
-          }
-        />
+      {(scored || uw) && (
+        <div className="trk-unit-scores">
+          {scored && (
+            <ScoreBox
+              id={`${where}-${unitId}`}
+              label={uw ? "Your score" : "Score"}
+              value={mark?.score}
+              compact
+              onSave={(score) => send({ taskId, unit: n, score }, (s) => withPct(s, unitId, "score", score))}
+            />
+          )}
+          {uw && (
+            <ScoreBox
+              id={`${where}-${unitId}-avg`}
+              label="UWorld avg"
+              value={mark?.avg}
+              compact
+              onSave={(avg) => send({ taskId, unit: n, avg }, (s) => withPct(s, unitId, "avg", avg))}
+            />
+          )}
+        </div>
       )}
     </div>
   );
