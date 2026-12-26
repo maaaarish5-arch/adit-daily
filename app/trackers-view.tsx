@@ -46,8 +46,17 @@ export default function TrackersView() {
   // Live, like Check-in: ticks show up without a reload.
   useEffect(() => {
     load();
-    const id = setInterval(() => document.visibilityState === "visible" && load(), 20_000);
-    return () => clearInterval(id);
+    // 26 Dec: every 20 s re-read all 548 trackers and burned the Redis bandwidth.
+    // Now every 5 min while visible, and at once when Adit comes back to the tab.
+    const onBack = () => document.visibilityState === "visible" && load();
+    const id = setInterval(onBack, 300_000);
+    document.addEventListener("visibilitychange", onBack);
+    window.addEventListener("focus", onBack);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onBack);
+      window.removeEventListener("focus", onBack);
+    };
   }, [load]);
 
   const archive = async (token: string, archived: boolean) => {

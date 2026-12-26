@@ -1111,6 +1111,13 @@ export async function putSalesSync(sync: SalesSync): Promise<void> {
 const TRK_PLAN = "adit:trk:";
 const TRK_STATE = "adit:trk:s:";
 const TRK_ALL = "adit:trk:all";
+// The tracker list, built once and kept 5 min (26 Dec: rebuilding it read every
+// plan + ticks, ~5 MB, on every call, and burned 51 GB of Redis bandwidth in a
+// month). A new / re-published / archived tracker clears it at once; ticks show
+// in the list within 5 min (each tracker's own page is always live).
+const TRK_SUMMARY = "adit:trk:summary";
+const SUMMARY_TTL = 300;
+let summaryMem: { at: number; list: TrackerSummary[] } | null = null;
 const TRK_LOCK = "adit:trk:lock";
 const TRK_FILE = path.join(process.cwd(), ".data", "trackers.json");
 
@@ -1168,6 +1175,23 @@ export async function getTracker(
 
 /** Every tracker, newest first, with its progress. */
 export async function trackerSummaries(): Promise<TrackerSummary[]> {
+  if (usingRedis) {
+    if (summaryMem && Date.now() - summaryMem.at < 60_000) return summaryMem.list;
+    const cached = parseJson((await redisCommand(["GET", TRK_SUMMARY])) as string | null);
+    if (Array.isArray(cached)) {
+      summaryMem = { at: Date.now(), list: cached as TrackerSummary[] };
+      return summaryMem.list;
+    }
+  }
+  const list = await buildTrackerSummaries();
+  if (usingRedis) {
+    await redisCommand(["SET", TRK_SUMMARY, JSON.stringify(list), "EX", SUMMARY_TTL]);
+    summaryMem = { at: Date.now(), list };
+  }
+  return list;
+}
+
+async function buildTrackerSummaries(): Promise<TrackerSummary[]> {
   const out: TrackerSummary[] = [];
   if (!usingRedis) {
     const f = await readTrackersFile();
@@ -1202,6 +1226,8 @@ export async function putTrackerPlan(t: Tracker): Promise<void> {
     }
     await redisCommand(["SET", TRK_PLAN + t.token, JSON.stringify(t)]);
     await redisCommand(["SADD", TRK_ALL, t.token]);
+    await redisCommand(["DEL", TRK_SUMMARY]);
+    summaryMem = null;
   });
 }
 

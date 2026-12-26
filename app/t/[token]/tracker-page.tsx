@@ -136,7 +136,7 @@ export default function TrackerPage({
         .then((d) => d?.state && !inFlight.current && setState(d.state))
         .catch(() => undefined);
     };
-    const id = setInterval(refresh, 20_000);
+    const id = setInterval(refresh, 60_000); // 26 Dec: 20 s → 60 s (Redis bandwidth)
     document.addEventListener("visibilitychange", refresh);
     return () => {
       clearInterval(id);

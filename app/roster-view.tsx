@@ -102,7 +102,7 @@ export default function RosterView() {
       if (active && rootRef.current?.contains(active)) return;
       load();
     };
-    const id = setInterval(refresh, 15_000);
+    const id = setInterval(() => document.visibilityState === "visible" && refresh(), 60_000); // 26 Dec: 15 s → 60 s, only while visible (Redis bandwidth)
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
     return () => {
